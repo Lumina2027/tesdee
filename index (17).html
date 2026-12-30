@@ -2672,7 +2672,7 @@ function syncDiff(oc,os,oh){
   const had=new Set((old.msgs||[]).map(m=>m.key));msgs.filter(m=>!had.has(m.key)&&mine(m)).forEach(send)});
  oc.forEach(c=>{if(c.members&&!nm.has(c.id))push('chat.delete',{id:c.id})});
  const diff=(o,n,name,idOf,body)=>{const a=new Map(o.map(x=>[idOf(x),x])),b=new Map(n.map(x=>[idOf(x),x]));b.forEach((x,id)=>{if(!a.has(id))push(name+'.add',{id,item:body(x)})});a.forEach((x,id)=>{if(!b.has(id))push(name+'.delete',{id})})};
- diff(os,stories,'story',x=>x.id,x=>({id:x.id,src:x.src,ts:x.ts}));diff(oh,highlights,'highlight',hid,x=>x)}
+ diff(os,stories,'story',x=>x.id,x=>({id:x.id,src:x.src,ts:x.ts,video:x.video,dur:x.dur,aud:x.aud}));diff(oh,highlights,'highlight',hid,x=>x)}
 const saveAll=()=>{if(window.keyChats)keyChats(chats);const o=['vf_chats','vf_st','vf_hl'].map(k=>jget(K(k),[]));[['vf_chats',chats],['vf_hl',highlights],['vf_st',stories],['vf_acts',acts]].forEach(([k,v])=>raw.set(K(k),JSON.stringify(v)));syncDiff(...o)};
 const LOC=LANG==='th'?'th-TH':LANG,tnow=()=>new Date().toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'});
 // ask dialog
@@ -3016,7 +3016,7 @@ var API={latency:0,
      raw.set('vf_revoke',JSON.stringify(jget('vf_revoke',[]).filter(v=>v.rt!==x.rt)))}}finally{this.revoking=false}},
   async req0(path,opt={},uid=cur){const c=jget('vf_srv',{});if(!c.url)throw new Error('no-server');
   // the 10 s limit covers the whole exchange including reading the body, so a stalled response can never leave the sync queue stuck
-  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),10000);try{const r=await fetch(c.url.replace(/\/$/,'')+path,{...opt,signal:ac.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tokOf(uid),...(opt.headers||{})}});
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),10000);try{const r=await fetch(c.url.replace(/\/$/,'')+path+(path.includes('?')?'&':'?')+'me='+encodeURIComponent(uid||''),{...opt,signal:ac.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tokOf(uid),...(opt.headers||{})}});
   if(!r.ok){const e=new Error('http '+r.status);e.status=r.status;e.retryAfter=+r.headers.get('Retry-After')||0;if(r.status===426)try{e.minVersion=(await r.json()).minVersion}catch(x){tdErr(x);}throw e}return await r.json()}finally{clearTimeout(to)}},
  send(op,data){ // resolves when sent OR safely queued; rejects only on 4xx (UI rolls back)
   if(!jget('vf_srv',{}).url)return new Promise(ok=>setTimeout(ok,this.latency));
@@ -7578,4 +7578,31 @@ if(window.jsQR)return make();const t=document.createElement('script');t.src='htt
 <style>#crop #crw{width:min(100vw,520px,70vh)!important;border-radius:0!important}#crop .bd{padding:0!important}
 #crop #crok{width:52px;height:52px;border-radius:50%;background:#4a5df9;color:#fff!important;-webkit-text-fill-color:#fff;border:0;font-size:26px;display:grid;place-items:center}</style>
 <style>#crop,#crop *,#pedit,#vedit,#camv,#create{overscroll-behavior:none}</style>
+<script>
+/* ดึงแชท สตอรี่ คำขอติดตาม และแจ้งเตือนจากเซิร์ฟเวอร์ */
+(()=>{let busy=false;const last={};
+async function sync(){if(busy||document.hidden||!srvOn()||!cur)return;busy=true;const me=cur;
+ try{const r=await API.get('/api/sync');if(me!==cur)return;const box=API.box(),has=p=>box.some(m=>m.op.startsWith(p));
+  const addUser=(id,u)=>{if(u&&!db.users[id])db.users[id]={...u,id}};
+  for(const[id,u]of Object.entries(r.users||{}))addUser(id,u);
+  db.prefs=db.prefs||{};for(const id of r.private||[])db.prefs[id]={...db.prefs[id],private:true};
+  if(!has('follow')){db.requests=db.requests||{};db.requests[cur]=r.requests||[];
+   for(const k in db.requests)if(k!==cur)db.requests[k]=db.requests[k].filter(x=>x.id!==cur);
+   for(const k of r.sent||[])db.requests[k]=[...(db.requests[k]||[]),{id:cur,ts:Date.now()}]}
+  let dirty=false;
+  if(!has('message.')&&!has('chat.')){db.hkey=db.hkey||{};for(const s of r.chats||[]){addUser(s.peer,s.user);
+    let c=chats.find(x=>x.id===s.id)||chats.find(x=>x.type==='private'&&x.members&&x.members.includes(s.peer));
+    if(!c){c={id:s.id,key:s.key,name:s.name,type:'private',members:[cur,s.peer],ts:0,msgs:[]};chats.push(c);dirty=true}
+    for(const m of s.msgs){const x=c.msgs.find(y=>y.key===m.key);
+     if(!x){if((c.hid||[]).includes(m.key))continue;c.msgs.push(m);c.ts=Math.max(c.ts||0,m.ts);dirty=true}else if(m.gone&&!x.gone){x.gone=true;x.t='';dirty=true}}
+    c.msgs.sort((a,b)=>(a.ts||0)-(b.ts||0))}}
+  if(!has('story.'))for(const[id,l]of Object.entries(r.stories||{})){const j=JSON.stringify(l);if(last[id]===j)continue;last[id]=j;dirty=true;
+    if(id===cur){const m=new Map(stories.map(x=>[x.id,x]));for(const x of l)m.set(x.id,{...m.get(x.id),...x});stories=[...m.values()].sort((a,b)=>a.ts-b.ts);raw.set(K('vf_st'),JSON.stringify(stories))}
+    else raw.set(stKey(id),j)}
+  if(!has('comment.repost')){const w=new Set(r.who||[]);db.crp=[...(db.crp||[]).filter(x=>!w.has(x.uid)),...(r.crp||[])]}
+  writeDb();if(window.srvNotes)srvNotes(r.notifications||[]);
+  if(dirty){raw.set(K('vf_chats'),JSON.stringify(chats));renderStories();renderMsg();if($('room').classList.contains('on'))renderRoom()}
+  ntRefresh()}catch(e){}finally{busy=false}}
+setInterval(sync,10000);setTimeout(sync,2000);document.addEventListener('visibilitychange',sync)})();
+</script>
 </body></html>
