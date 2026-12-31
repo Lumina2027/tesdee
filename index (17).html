@@ -2402,8 +2402,8 @@ function pgridHTML(r,tab,own){
  const M={vid:tl('ยังไม่มี Reels'),rp:tl('ยังไม่มีโพสต์ที่รีโพสต์'),grid:tl('ยังไม่มีโพสต์'),text:tl('ยังไม่มีโพสต์ข้อความ'),collab:tl('ยังไม่มีโพสต์ที่ร่วมโพสต์กับผู้อื่น')};
  return r.length&&tab==='text'?`<div class="tfeed">${pinFirst(r).map(p=>postHTML(p)).join('')}</div>`:r.length?`<div class="grid${tab==='vid'?' rv':''}">${pinFirst(r).map(p=>p.type==='text'?`<div class="tc" data-pid="${p.id}" onclick="gview(${p.id},this)"><span>${esc(p.text)}</span>${p.pinAt?'<i class="pnb">'+IC.pinB+'</i>':''}${(tab==='grid'&&vwSee(p))||tab==='vid'?`<i class="vwb"><svg viewBox="0 0 24 24"><path d="M2 12.5C4.5 8 8 5.5 12 5.5s7.5 2.5 10 7c-2.5 4-6 6-10 6s-7.5-2-10-6z"/><circle cx="12" cy="12.3" r="3.6" style="fill:#fff;stroke:none"/></svg>${vwNum(vw(p.id))}</i>`:''}</div>`:`<div data-pid="${p.id}" style="background-image:url('${p.src}')" onclick="${tab==='vid'?'gReel':'gview'}(${p.id},this)">${p.pinAt?'<i class="pnb">'+IC.pinB+'</i>':''}${own&&p.rp&&!isMine(p)?'<i class="rpb" onclick="event.stopPropagation();unRepost('+p.id+')">'+IC.repB+'</i>':''}${(tab==='grid'&&vwSee(p))||tab==='vid'?`<i class="vwb"><svg viewBox="0 0 24 24"><path d="M2 12.5C4.5 8 8 5.5 12 5.5s7.5 2.5 10 7c-2.5 4-6 6-10 6s-7.5-2-10-6z"/><circle cx="12" cy="12.3" r="3.6" style="fill:#fff;stroke:none"/></svg>${vwNum(vw(p.id))}</i>`:''}</div>`).join('')}</div>`:`<div class="empty">${M[tab]}</div>`}
 function renderProfile(){
- const ip=posts.filter(p=>p.type!=='text'&&vis(p)&&isMine(p));$('nfr').textContent=kfmt(conns.followers.length);$('nfg').textContent=kfmt(conns.following.length);$('pc').textContent=kfmt(ip.length);
- const al=posts.filter(p=>vis(p)&&isMine(p)),r=tab==='vid'?(window.isVidP?ip.filter(isVidP):[]):tab==='grid'?ip:tab==='rp'?posts.filter(p=>p.rp&&!isMine(p)&&vis(p)).sort((a,b)=>(b.rpAt||b.id)-(a.rpAt||a.id)):tab==='text'?al.filter(p=>p.type==='text'):posts.filter(p=>vis(p)&&!isMine(p)&&p.collabs&&p.collabs.some(c=>'@'+c.replace(/^@/,'').toLowerCase()===handle(prof)));
+ const ip=posts.filter(p=>p.type!=='text'&&vis(p)&&isMine(p));$('nfr').textContent=kfmt(conns.followers.length);$('nfg').textContent=kfmt(conns.following.length);$('pc').textContent=kfmt(posts.filter(p=>vis(p)&&isMine(p)).length);
+ const al=posts.filter(p=>vis(p)&&isMine(p)),r=tab==='vid'?(window.isVidP?ip.filter(isVidP):[]):tab==='grid'?ip.filter(p=>!(window.isVidP&&isVidP(p))):tab==='rp'?posts.filter(p=>p.rp&&!isMine(p)&&vis(p)).sort((a,b)=>(b.rpAt||b.id)-(a.rpAt||a.id)):tab==='text'?al.filter(p=>p.type==='text'):posts.filter(p=>vis(p)&&!isMine(p)&&p.collabs&&p.collabs.some(c=>'@'+c.replace(/^@/,'').toLowerCase()===handle(prof)));
  $('pgrid').innerHTML=pgridHTML(r,tab,true)
 }
 document.querySelector('#profile .tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;document.querySelectorAll('#profile .tabs button').forEach(x=>x.classList.toggle('on',x===b));renderProfile()};
@@ -2539,13 +2539,13 @@ function userGrid(u,l){const ip=l.filter(p=>p.type!=='text');
  if(utab==='rp'){const ids=((db.react||{})[u.id]||{}).rp||[],r=posts.filter(p=>ids.includes(p.id)&&p.authorId!==u.id&&vis(p)),c=crList(u.id);
   return (r.length||!c.length?pgridHTML(r,'rp'):'')+c.map(crCard).join('')}
  const r=utab==='vid'?(window.isVidP?ip.filter(isVidP):[]):utab==='text'?l.filter(p=>p.type==='text')
-  :utab==='collab'?posts.filter(p=>vis(p)&&p.authorId!==u.id&&(p.collabs||[]).some(c=>'@'+c.replace(/^@/,'').toLowerCase()===handle(u))):ip;
+  :utab==='collab'?posts.filter(p=>vis(p)&&p.authorId!==u.id&&(p.collabs||[]).some(c=>'@'+c.replace(/^@/,'').toLowerCase()===handle(u))):ip.filter(p=>!(window.isVidP&&isVidP(p)));
  return pgridHTML(r,utab)}
 function openUserHl(i){const h=userHl(uid)[i];if(!h)return;svHo=null;svOwner=uid;svTitle=h.name||'';svl=h.imgs;openStory(0)}
 function renderUser(){const u=db.users[uid]&&userView(db.users[uid]);if(!u)return;cfHead();const l=posts.filter(p=>p.authorId===uid&&vis(p)),shut=!canConn(uid),stl=canStory(uid)?storiesOf(uid):[];$('uname').textContent=u.handle;
  if(blkd(uid)){const mine=P().blocked.includes(uid),n=t=>`<p><strong>–</strong>${t}</p>`;
   $('ubody').innerHTML=mine?`<div class="stats"><div class="av" style="background-image:url('${cssu(u.avatar||'')}')"></div><div class="pfc"><div class="pfn">${esc(u.name)}</div><div class="pfr">${n(tl('โพสต์'))}${n(tl('ผู้ติดตาม'))}${n(tl('กำลังติดตาม'))}</div></div></div><div class="btns"><button class="e" style="background:var(--fg);color:var(--bg)" onclick="unblockUser('${u.id}')">${tl('เลิกบล็อก')}</button></div><div class="empty">${tl('คุณบล็อกบัญชีนี้อยู่')}<br>${tl('เลิกบล็อกเพื่อดูโพสต์และติดตาม')}</div>`:('<div class="empty">'+tl('บัญชีนี้ไม่พร้อมใช้งาน')+'</div>');return}
- $('ubody').innerHTML=`<div class="stats" style="position:relative${(!shut&&noteOf(u))?';padding-top:34px':''}">${(!shut&&noteOf(u))?`<div class="nbw" onclick="noteView('${u.id}')">${noteBub(u,0)}</div>`:''}<div class="av${stl.length?(stl.every(x=>(x.views||[]).includes(cur))?' ring seen':' ring'):''}" onclick="avMenu('${u.id}')" role="button" aria-label="${tl('รูปโปรไฟล์')}" style="background-image:url('${cssu(u.avatar||'')}')"></div><div class="pfc"><div class="pfn">${esc(u.name)}</div><div class="pfr"><p><strong>${kfmt(l.filter(p=>p.type!=='text').length)}</strong>${tl('โพสต์')}</p><p onclick="openConn('followers','${u.id}')" role="button"><strong>${kfmt(Object.keys(db.users).filter(i=>follows(i,uid)).length)}</strong>${tl('ผู้ติดตาม')}</p><p onclick="openConn('following','${u.id}')" role="button"><strong>${kfmt((db.follows[uid]||[]).length)}</strong>${tl('กำลังติดตาม')}</p></div></div></div><div class="bio">${esc(u.bio)}${noteChip(u,0)}</div><div class="btns"><button class="e" style="${u.following||requested(cur,u.id)?'':'background:var(--fg);color:var(--bg)'}" onclick="toggleF('${u.id}')">${followLabel(u.id)}</button>${blkd(u.id)?'':`<button class="e" onclick="chatWith('${u.id}')">${tl('ส่งข้อความ')}</button>`}</div>${shut?('<div class="empty">'+tl('บัญชีนี้เป็นส่วนตัว')+'<br>'+tl('ติดตามเพื่อดูโพสต์และสตอรี่')+'</div>'):userLower(u,l)}`}
+ $('ubody').innerHTML=`<div class="stats" style="position:relative${(!shut&&noteOf(u))?';padding-top:34px':''}">${(!shut&&noteOf(u))?`<div class="nbw" onclick="noteView('${u.id}')">${noteBub(u,0)}</div>`:''}<div class="av${stl.length?(stl.every(x=>(x.views||[]).includes(cur))?' ring seen':' ring'):''}" onclick="avMenu('${u.id}')" role="button" aria-label="${tl('รูปโปรไฟล์')}" style="background-image:url('${cssu(u.avatar||'')}')"></div><div class="pfc"><div class="pfn">${esc(u.name)}</div><div class="pfr"><p><strong>${kfmt(l.length)}</strong>${tl('โพสต์')}</p><p onclick="openConn('followers','${u.id}')" role="button"><strong>${kfmt(Object.keys(db.users).filter(i=>follows(i,uid)).length)}</strong>${tl('ผู้ติดตาม')}</p><p onclick="openConn('following','${u.id}')" role="button"><strong>${kfmt((db.follows[uid]||[]).length)}</strong>${tl('กำลังติดตาม')}</p></div></div></div><div class="bio">${esc(u.bio)}${noteChip(u,0)}</div><div class="btns"><button class="e" style="${u.following||requested(cur,u.id)?'':'background:var(--fg);color:var(--bg)'}" onclick="toggleF('${u.id}')">${followLabel(u.id)}</button>${blkd(u.id)?'':`<button class="e" onclick="chatWith('${u.id}')">${tl('ส่งข้อความ')}</button>`}</div>${shut?('<div class="empty">'+tl('บัญชีนี้เป็นส่วนตัว')+'<br>'+tl('ติดตามเพื่อดูโพสต์และสตอรี่')+'</div>'):userLower(u,l)}`}
 const ld=k=>jget(K(k),[]);
 let stories=ld('vf_st'),sk=0,st=null,svl=[],chats=ld('vf_chats'),highlights=ld('vf_hl'),acts=ld('vf_acts');
 
@@ -2574,7 +2574,18 @@ function svNext(){openStory(sk+1)}
 // unseen stay ahead of seen, as before; input is already sorted
 function stMix(a){const out=[];[false,true].forEach(sn=>{const g=a.filter(x=>!!x.seen===sn),F=g.filter(x=>follows(x.u,cur)),O=g.filter(x=>!follows(x.u,cur));
  for(let i=0;i<Math.max(F.length,O.length);i++){if(F[i])out.push(F[i]);if(O[i])out.push(O[i])}});return out}
-function renderStories(){purgeStories();const my=$('myst'),last=stories[stories.length-1];my.style.backgroundImage=prof.avatar?`url('${cssu(prof.avatar)}')`:'';my.classList.toggle('has',!!last);
+/* รวมข้อมูลบัญชีเดียวกันที่มีหลายไอดี (ชื่อผู้ใช้ซ้ำกัน) */
+function dedupUsers(){const g={},local=id=>accts.some(a=>a.id===id);
+ for(const id in db.users){const n=String(db.users[id].un||'').toLowerCase();if(n)(g[n]=g[n]||[]).push(id)}
+ for(const ids of Object.values(g)){if(ids.length<2||ids.includes(cur))continue;
+  const keep=ids.find(local)||ids.find(i=>i.length===36)||ids[0];
+  for(const d of ids){if(d===keep||local(d))continue;
+   db.users[keep]={...db.users[d],...db.users[keep],id:keep};delete db.users[d];
+   for(const k in db.follows)if((db.follows[k]||[]).includes(d))db.follows[k]=[...new Set(db.follows[k].map(x=>x===d?keep:x))];
+   if(db.follows[d]){db.follows[keep]=[...new Set([...(db.follows[keep]||[]),...db.follows[d]])];delete db.follows[d]}
+   for(const p of [...db.posts,...(typeof posts!=='undefined'?posts:[])])if(p.authorId===d)p.authorId=keep;
+   const a=jget(stKey(d),[]);if(a.length){const m=new Map([...jget(stKey(keep),[]),...a].map(x=>[x.id,x]));raw.set(stKey(keep),JSON.stringify([...m.values()].sort((x,y)=>x.ts-y.ts)));raw.set(stKey(d),'[]')}}}}
+function renderStories(){purgeStories();dedupUsers();const my=$('myst'),last=stories[stories.length-1];my.style.backgroundImage=prof.avatar?`url('${cssu(prof.avatar)}')`:'';my.classList.toggle('has',!!last);
  const box=my.closest('.stories');box.querySelectorAll('.tile.fr').forEach(e=>e.remove());
  stMix((db.follows[cur]||[]).filter(u=>db.users[u]&&canStory(u)).map(u=>{const l=storiesOf(u);return {u,l,m:(P().muteS||[]).includes(u),seen:l.every(x=>(x.views||[]).includes(cur))}}).filter(x=>x.l.length)
   .sort((a,b)=>a.seen-b.seen||b.l[b.l.length-1].ts-a.l[a.l.length-1].ts))
@@ -5404,7 +5415,7 @@ function mergeDb(r){
  for(const[id,x]of Object.entries(part.react))if(!(id===cur&&has('react')))db.react[id]=x;
  for(const[id,l]of Object.entries(part.follows))if(!(id===cur&&has('follow')))db.follows[id]=l;
  {const sp=(part.prefs||{})[cur];if(sp&&sp.cblk&&!has('chat.')&&!has('prefs.')){P().cblk=sp.cblk;cbPurge()}}
- writeDb();hydrate();tdRefresh()}
+ dedupUsers();writeDb();hydrate();tdRefresh()}
 const SV=f=>async a=>{if(srvOn())return f(a)},enc=encodeURIComponent;
 var FC=null,FB=0;
 SRC.reels=SV(async()=>{const r=await API.get('/api/reels',{limit:20});mergeDb(r)});
@@ -6943,9 +6954,9 @@ async function authProvider(k){const p=AUTHP[k];
  if(AUBUSY)return;AUBUSY=1;
  try{const r=await p.start();
   const em=((r&&r.email)||'').toLowerCase();
-  const m=em&&accts.find(a=>(((db.users[a.id]||{}).email)||'').toLowerCase()===em);
+  const m=accts.find(a=>a.id===srvId(r))||(em&&accts.find(a=>(((db.users[a.id]||{}).email)||'').toLowerCase()===em));
   if(m){if(r&&r.token)setTok(m.id,r.token,r.refreshToken);AUBUSY=0;return authDone(m.id)}
-  const id='a'+Date.now();accts.push({id});raw.set('vf_accts',JSON.stringify(accts));db.users[id]=newUser(id,(r&&r.name)||(em.split('@')[0])||tl('ผู้ใช้ใหม่'));if(em)db.users[id].email=em;ensureHandles();writeDb();if(r&&r.token)setTok(id,r.token,r.refreshToken);AUBUSY=0;AUNEW=1;authDone(id)
+  const id=srvId(r)||'a'+Date.now();accts.push({id});raw.set('vf_accts',JSON.stringify(accts));db.users[id]={...newUser(id,(r&&r.name)||(em.split('@')[0])||tl('ผู้ใช้ใหม่')),...db.users[id]};if(em)db.users[id].email=em;ensureHandles();writeDb();if(r&&r.token)setTok(id,r.token,r.refreshToken);AUBUSY=0;AUNEW=1;authDone(id)
  }catch(x){toast(navigator.onLine?tl('เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง'):tl('ไม่มีอินเทอร์เน็ต'))}
  AUBUSY=0}
 function authShow(v){AUTHV=v||'home';authDraw();$('auth').classList.add('on');$('auth').scrollTop=0;try{document.activeElement&&document.activeElement.blur()}catch(e){}}
@@ -7005,6 +7016,8 @@ ${srv?`<div class="fl"><label for="aem">${tl('อีเมล')}</label><input i
 }
 var AUNEW=0,UPDATED=0;
 function welcome(){toast(tl('ยินดีต้อนรับ {name}',{name:acProf(cur).name}))}
+/* ใช้ไอดีจากเซิร์ฟเวอร์เป็นไอดีบัญชี ถ้าเซิร์ฟเวอร์ส่งมา */
+const srvId=r=>{const v=String((r&&(r.userId||(r.user&&r.user.id)||r.id))||'');return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v)?v:''};
 function authDone(id){
  const go=()=>{unl[id]=1;authHide();if(id!==cur)switchAcct0(id);else{try{tick();renderEverything();updTop();if(srvOn()){API.flush();pull('feed')}}catch(e){tdErr(e)}}if(AUNEW||UPDATED){AUNEW=UPDATED=0;welcome()}};
  const h=((db.prefs||{})[id]||{}).pin;
@@ -7056,7 +7069,7 @@ if(srvOn){if(AUBUSY)return;AUBUSY=1;const sb=e.target.querySelector('button[type
  try{const r=await API.req('/api/register',{method:'POST',body:JSON.stringify({username:idv.toLowerCase(),name:nv,password:pw,email:em,birthDate:bv,acceptTerms:true,lang:LANG,country:lgCountry()})});
   let id=cur;
   if(AUFRESH){AUFRESH=0;const u=db.users[cur];if(u){u.name=nv;u.un=idv.toLowerCase();u.email=em;writeDb();prof=db.users[cur]||prof}}
-  else{id='a'+Date.now();accts.push({id});raw.set('vf_accts',JSON.stringify(accts));db.users[id]=newUser(id,nv);db.users[id].un=idv.toLowerCase();db.users[id].email=em;writeDb()}
+  else{id=srvId(r)||'a'+Date.now();accts.push({id});raw.set('vf_accts',JSON.stringify(accts));db.users[id]=newUser(id,nv);db.users[id].un=idv.toLowerCase();db.users[id].email=em;writeDb()}
   if(r&&r.token)setTok(id,r.token,r.refreshToken);
   if(teen)teenInit(id,teenTo);
   AUBUSY=0;AUNEW=1;authAfter(id,Object.assign({email:em},r||{}));return
@@ -7111,9 +7124,9 @@ async function authLogin(e){e.preventDefault();if(AUBUSY)return;const u=$('au').
   return authDone(m.id)}
  AUBUSY=1;$('alb').disabled=true;er.textContent='';
  try{const r=await API.req('/api/login',{method:'POST',body:JSON.stringify({username:u,password:p})});
-  const m=accts.find(a=>uname(acProf(a.id)).toLowerCase()===u.toLowerCase().replace(/^@/,''));
+  const m=accts.find(a=>a.id===srvId(r))||accts.find(a=>uname(acProf(a.id)).toLowerCase()===u.toLowerCase().replace(/^@/,''));
   if(m){if(r&&r.token)setTok(m.id,r.token,r.refreshToken);AUBUSY=0;return authAfter(m.id,r)}
-  const id='a'+Date.now();accts.push({id});raw.set('vf_accts',JSON.stringify(accts));db.users[id]=newUser(id,(r&&r.name)||u);ensureHandles();writeDb();if(r&&r.token)setTok(id,r.token,r.refreshToken);AUBUSY=0;authAfter(id,r)
+  const id=srvId(r)||'a'+Date.now();accts.push({id});raw.set('vf_accts',JSON.stringify(accts));db.users[id]={...newUser(id,(r&&r.name)||u),...db.users[id]};ensureHandles();writeDb();if(r&&r.token)setTok(id,r.token,r.refreshToken);AUBUSY=0;authAfter(id,r)
  }catch(x){er.textContent=x.status===401||x.status===403?tl('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'):(navigator.onLine?tl('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง'):tl('ไม่มีอินเทอร์เน็ต'))}
  AUBUSY=0;const b=$('alb');if(b)b.disabled=false}
 function logoutAsk(){const n=esc(prof.name);
@@ -7612,7 +7625,7 @@ async function sync(){if(busy||document.hidden||!srvOn()||!cur)return;busy=true;
     if(id===cur){const m=new Map(stories.map(x=>[x.id,x]));for(const x of l)m.set(x.id,{...m.get(x.id),...x});stories=[...m.values()].sort((a,b)=>a.ts-b.ts);raw.set(K('vf_st'),JSON.stringify(stories))}
     else raw.set(stKey(id),j)}
   if(!has('comment.repost')){const w=new Set(r.who||[]);db.crp=[...(db.crp||[]).filter(x=>!w.has(x.uid)),...(r.crp||[])]}
-  writeDb();if(window.srvNotes)srvNotes(r.notifications||[]);
+  dedupUsers();writeDb();if(window.srvNotes)srvNotes(r.notifications||[]);
   if(dirty){raw.set(K('vf_chats'),JSON.stringify(chats));renderStories();renderMsg();if($('room').classList.contains('on'))renderRoom()}
   ntRefresh()}catch(e){}finally{busy=false}}
 /* โพสต์ของตัวเองและรายชื่อผู้ติดตาม: ฟีดมีไม่ครบ จึงดึงแยก */
