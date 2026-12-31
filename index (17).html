@@ -7603,6 +7603,17 @@ async function sync(){if(busy||document.hidden||!srvOn()||!cur)return;busy=true;
   writeDb();if(window.srvNotes)srvNotes(r.notifications||[]);
   if(dirty){raw.set(K('vf_chats'),JSON.stringify(chats));renderStories();renderMsg();if($('room').classList.contains('on'))renderRoom()}
   ntRefresh()}catch(e){}finally{busy=false}}
+/* โพสต์ของตัวเองและรายชื่อผู้ติดตาม: ฟีดมีไม่ครบ จึงดึงแยก */
+async function mine(){if(document.hidden||!srvOn()||!cur||!tokOf(cur))return;const me=cur;
+ try{const p=await API.get('/api/users/'+encodeURIComponent(me)),c=await API.get('/api/users/'+encodeURIComponent(me)+'/connections');if(me!==cur)return;
+  const busyF=API.box().some(m=>m.op.startsWith('follow'));
+  if(!busyF)for(const k in db.follows)if(k!==cur&&!(k in(c.follows||{})))db.follows[k]=db.follows[k].filter(x=>x!==cur);
+  mergeDb(c);mergeDb(p);const own=new Set((p.posts||[]).filter(x=>x.authorId===me).map(x=>x.id));
+  for(const x of db.posts)if(own.has(x.id))x.authorId=me;
+  const un=p.users&&p.users[me]&&p.users[me].un;if(un)for(const k in db.users)if(k!==me&&k.length===36&&db.users[k].un===un){delete db.users[k];delete db.follows[k]}
+  writeDb();hydrate();renderEverything()}catch(e){}}
+setInterval(mine,30000);setTimeout(mine,1500);document.addEventListener('visibilitychange',mine);
+const chatSrc=async()=>{await sync()};setInterval(()=>{if(typeof SRC!=='undefined')SRC.chat=chatSrc},1000);
 setInterval(sync,10000);setTimeout(sync,2000);document.addEventListener('visibilitychange',sync)})();
 </script>
 </body></html>
