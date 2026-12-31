@@ -2714,7 +2714,7 @@ function markRead(c){if(!c)return;const t=Math.max(Date.now(),...(c.msgs||[]).ma
 function chatRow(c){const l=lastMsg(c),u=chatPeer(c),n=chatName(c)||'?';return `<div class="crow" onclick="openRoom(${c.id})"><div class="av" style="width:52px;height:52px;display:grid;place-items:center;font-weight:700${u&&u.avatar?`;background-image:url('${cssu(u.avatar)}')`:''}">${u&&u.avatar?'':esc(n.charAt(0).toUpperCase())}</div><div class="nm"><b>${esc(n)}</b>${c.type==='group'?(' <small style="display:inline">'+tl('· กลุ่ม')+'</small>'):''}<small>${l?esc(chatLast(c)):tl('ยังไม่มีข้อความ')}</small></div><small style="color:var(--mut)">${l?esc(l.time):''}</small></div>`}
 function renderMsg(){
  mi=0;$('mtabs').innerHTML=('<button class="on">'+tl('ข้อความ')+'</button>');
- const tp=posts.filter(p=>p.type==='text'&&vis(p)&&inFeed(p));
+ const tp=posts.filter(p=>p.type==='text'&&vis(p)&&(inFeed(p)||((!p.privacy||p.privacy==='สาธารณะ')&&!isPrivate(p.authorId)&&!(P().muteU||[]).includes(p.authorId)&&!(P().muteN||[]).includes(p.authorId)&&!P().restricted.includes(p.authorId)&&!nRep(p))));
  const all=tp.map(p=>({ts:p.id,h:postHTML(p)})).sort((a,b)=>b.ts-a.ts);
  $('mp0').innerHTML=all.length?all.map(x=>x.h).join(''):('<div class="empty">'+tl('ยังไม่มีโพสต์ข้อความ')+'<br>'+tl('แตะปากกาด้านบนเพื่อเขียนโพสต์ข้อความ')+'</div>');
  $('mp1').innerHTML=tp.length?tp.map(postHTML).join(''):('<div class="empty">'+tl('ยังไม่มีโพสต์ข้อความ')+'</div>');
@@ -5424,6 +5424,10 @@ async function feedMore(){if(!FC||Date.now()<FB)return;FB=Infinity;try{const r=a
 function srvMore(){const F=$('feed');if(!F||!FC||!srvOn())return;let s=$('fsrv');if(s)s.remove();s=document.createElement('div');s.id='fsrv';s.style.height='1px';F.appendChild(s);
  new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();feedMore()}},{rootMargin:'600px'}).observe(s)}
 {const _rf=renderFeed;renderFeed=function(){const r=_rf.apply(this,arguments);srvMore();return r}}
+// text page: load older pages from the server while scrolling, like the home feed
+let mio=null;function msgMore(){if(mio){mio.disconnect();mio=null}if(!FC||!srvOn())return;const s=document.createElement('div');s.style.height='1px';$('mp0').appendChild(s);
+ mio=new IntersectionObserver((e,o)=>{if(!e[0].isIntersecting||!$('msg').classList.contains('on'))return;o.disconnect();if(Date.now()<FB)return;feedMore().then(()=>renderMsg())},{rootMargin:'600px'});mio.observe(s)}
+{const _rm=renderMsg;renderMsg=function(){const r=_rm.apply(this,arguments);msgMore();return r}}
 SRC.comments=SV(async id=>{const lp=db.posts.find(x=>x.id===id);if(!lp)return;const r=await API.get('/api/posts/'+enc(id)+'/comments');
  mergeDb({users:r.users,posts:[{...lp,comments:r.comments||[],updatedAt:Math.max(upd(lp),upd(r))}]});if(cmId===id)renderCm()});
 SRC.chat=SV(async key=>{const c=chats.find(x=>x.key===key);if(!c)return;const since=c.msgs.reduce((a,m)=>Math.max(a,m.ts||0),0),
