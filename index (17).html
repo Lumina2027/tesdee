@@ -3016,7 +3016,7 @@ var API={latency:0,
      raw.set('vf_revoke',JSON.stringify(jget('vf_revoke',[]).filter(v=>v.rt!==x.rt)))}}finally{this.revoking=false}},
   async req0(path,opt={},uid=cur){const c=jget('vf_srv',{});if(!c.url)throw new Error('no-server');
   // the 10 s limit covers the whole exchange including reading the body, so a stalled response can never leave the sync queue stuck
-  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),10000);try{const r=await fetch(c.url.replace(/\/$/,'')+path+(path.includes('?')?'&':'?')+'me='+encodeURIComponent(uid||''),{...opt,signal:ac.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tokOf(uid),...(opt.headers||{})}});
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),10000);try{const r=await fetch(c.url.replace(/\/$/,'')+path+(path.includes('?')?'&':'?')+'me='+encodeURIComponent(cur||''),{...opt,signal:ac.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tokOf(uid),...(opt.headers||{})}});
   if(!r.ok){const e=new Error('http '+r.status);e.status=r.status;e.retryAfter=+r.headers.get('Retry-After')||0;if(r.status===426)try{e.minVersion=(await r.json()).minVersion}catch(x){tdErr(x);}throw e}return await r.json()}finally{clearTimeout(to)}},
  send(op,data){ // resolves when sent OR safely queued; rejects only on 4xx (UI rolls back)
   if(!jget('vf_srv',{}).url)return new Promise(ok=>setTimeout(ok,this.latency));
