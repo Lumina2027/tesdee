@@ -3165,7 +3165,7 @@ function srvMenu(){menu([[[tl('ตั้งค่าที่อยู่เซ�
  [[tl('ตัดการเชื่อมต่อ'),'x',()=>{raw.del('vf_srv');rsp();toast(tl('ตัดการเชื่อมต่อแล้ว'))},1]]],tl('สถานะ: {s}',{s:srvTxt()}))}
 function srvPush(){track(API.req('/api/backup',{method:'POST',body:JSON.stringify({user:cur,bundle:bundle()})}).then(()=>{raw.set('vf_lastbk',Date.now());rsp();toast(tl('สำรองขึ้นเซิร์ฟเวอร์แล้ว'))}).catch(()=>toast(tl('ส่งไม่สำเร็จ'))))}
 function srvPull(){track(API.req('/api/backup?user='+cur).then(r=>{applyBundle(r.bundle);toast(tl('กู้คืนข้อมูลแล้ว'))}).catch(()=>toast(tl('ไม่พบข้อมูลบนเซิร์ฟเวอร์'))))}
-function wipeAcct(){menu([[[tl('ยืนยันลบข้อมูลบัญชีนี้'),'x',()=>{const who=cur;const wipeLocal=()=>{['vf_posts','vf_prof','vf_chats','vf_hl','vf_st','vf_acts','vf_seen','vf_rec','vf_news','vf_srvn','vf_places'].forEach(k=>raw.del(K(k)));db.posts=db.posts.filter(p=>p.authorId!==cur);db.trash=(db.trash||[]).filter(p=>p.authorId!==cur);delete db.react[cur];delete db.follows[cur];if(db.prefs)delete db.prefs[cur];if(db.requests){delete db.requests[cur];for(const k in db.requests)db.requests[k]=db.requests[k].filter(r=>r.id!==cur)}for(const k in db.follows)db.follows[k]=db.follows[k].filter(i=>i!==cur);db.users[cur]=newUser(cur);libWipe();ensureHandles();writeDb();loadData();closeOv('spg');closeOv('settings');renderEverything();};if(!srvOn()){wipeLocal();toast(tl('ลบข้อมูลแล้ว'));return}toast('กำลังลบบัญชี…');track(API.req('/api/op',{method:'POST',body:JSON.stringify({op:'account.wipe',data:{},user:who})}).then(()=>{if(cur!==who)return;raw.set('vf_outbox',JSON.stringify(API.box().filter(x=>x.user!==who)));wipeLocal();setTok(who,'');logout();toast('ลบบัญชีแล้ว')}).catch(()=>toast('ยังไม่ได้ลบ ออกจากระบบ เข้าสู่ระบบใหม่ แล้วลองอีกครั้ง')))},1]]],tl('ลบโพสต์ ข้อความ สตอรี่ และการตั้งค่าของบัญชีนี้ทั้งหมด ไม่สามารถกู้คืนได้'))}
+function wipeAcct(){menu([[[tl('ยืนยันลบข้อมูลบัญชีนี้'),'x',()=>{const who=cur;const wipeLocal=()=>{['vf_posts','vf_prof','vf_chats','vf_hl','vf_st','vf_acts','vf_seen','vf_rec','vf_news','vf_srvn','vf_places'].forEach(k=>raw.del(K(k)));db.posts=db.posts.filter(p=>p.authorId!==cur);db.trash=(db.trash||[]).filter(p=>p.authorId!==cur);delete db.react[cur];delete db.follows[cur];if(db.prefs)delete db.prefs[cur];if(db.requests){delete db.requests[cur];for(const k in db.requests)db.requests[k]=db.requests[k].filter(r=>r.id!==cur)}for(const k in db.follows)db.follows[k]=db.follows[k].filter(i=>i!==cur);db.users[cur]=newUser(cur);libWipe();ensureHandles();writeDb();loadData();closeOv('spg');closeOv('settings');renderEverything();};if(!srvOn()){wipeLocal();toast(tl('ลบข้อมูลแล้ว'));return}toast('กำลังลบบัญชี…');track(API.req('/api/op',{method:'POST',body:JSON.stringify({op:'account.wipe',data:{},user:who})}).then(()=>{if(cur!==who)return;raw.set('vf_outbox',JSON.stringify(API.box().filter(x=>x.user!==who)));wipeLocal();setTok(who,'');logout();dropAccts([who]);toast('ลบบัญชีแล้ว')}).catch(()=>toast('ยังไม่ได้ลบ ออกจากระบบ เข้าสู่ระบบใหม่ แล้วลองอีกครั้ง')))},1]]],tl('ลบโพสต์ ข้อความ สตอรี่ และการตั้งค่าของบัญชีนี้ทั้งหมด ไม่สามารถกู้คืนได้'))}
 
 // trash
 
@@ -7623,6 +7623,13 @@ async function mine(){if(document.hidden||!srvOn()||!cur||!tokOf(cur))return;con
   writeDb();hydrate();tdRefresh()}catch(e){}}
 setInterval(mine,30000);setTimeout(mine,1500);document.addEventListener('visibilitychange',mine);
 const chatSrc=async()=>{await sync()};setInterval(()=>{if(typeof SRC!=='undefined')SRC.chat=chatSrc},1000);
+/* ลบช่องบัญชีเปล่าที่ค้างจากการลบบัญชี */
+window.dropAccts=ids=>{let l=accts.filter(x=>!ids.includes(x.id));if(!l.length)l=[{id:'main'}];
+ for(const i of ids){delete db.users[i]}accts=l;raw.set('vf_accts',JSON.stringify(accts));writeDb();
+ if(!accts.some(x=>x.id===cur)||ids.includes(cur)){cur=accts[0].id;raw.set('vf_cur',cur);if(!db.users[cur]){db.users[cur]=newUser(cur);ensureHandles();writeDb()}}
+ raw.set('vf_signedout','1');setTimeout(()=>location.reload(),1200)};
+setTimeout(()=>{try{if(raw.get('vf_signedout')!=='1')return;const blank=accts.filter(x=>{const u=db.users[x.id];return u&&!tokOf(x.id)&&!rtOf(x.id)&&/^user\d{4}$/.test(u.un||'')&&u.name===newUser(x.id).name&&!db.posts.some(q=>q.authorId===x.id)}).map(x=>x.id);
+ if(blank.length&&blank.length<accts.length)dropAccts(blank)}catch(e){}},2500);
 setInterval(sync,10000);setTimeout(sync,2000);document.addEventListener('visibilitychange',sync)})();
 </script>
 </body></html>
