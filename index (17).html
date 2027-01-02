@@ -3027,7 +3027,7 @@ var API={latency:0,
      raw.set('vf_revoke',JSON.stringify(jget('vf_revoke',[]).filter(v=>v.rt!==x.rt)))}}finally{this.revoking=false}},
   async req0(path,opt={},uid=cur){const c=jget('vf_srv',{});if(!c.url)throw new Error('no-server');
   // the 10 s limit covers the whole exchange including reading the body, so a stalled response can never leave the sync queue stuck
-  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),10000);try{const r=await fetch((/^\/api\/password\//.test(path)?c.url.replace(/\/[^\/]*\/?$/,'/mail'):c.url.replace(/\/$/,''))+path+(path.includes('?')?'&':'?')+'me='+encodeURIComponent(cur||''),{...opt,signal:ac.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tokOf(uid),...(opt.headers||{})}});
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),10000);try{const r=await fetch((/^\/api\/password\//.test(path)?c.url.replace(/\/[^\/]*\/?$/,'/smart-worker'):c.url.replace(/\/$/,''))+path+(path.includes('?')?'&':'?')+'me='+encodeURIComponent(cur||''),{...opt,signal:ac.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tokOf(uid),...(opt.headers||{})}});
   if(!r.ok){const e=new Error('http '+r.status);e.status=r.status;e.retryAfter=+r.headers.get('Retry-After')||0;if(r.status===426)try{e.minVersion=(await r.json()).minVersion}catch(x){tdErr(x);}throw e}return await r.json()}finally{clearTimeout(to)}},
  send(op,data){ // resolves when sent OR safely queued; rejects only on 4xx (UI rolls back)
   if(!jget('vf_srv',{}).url)return new Promise(ok=>setTimeout(ok,this.latency));
@@ -7590,7 +7590,7 @@ document.addEventListener('click',e=>{const v=e.target;if(v.tagName!=='VIDEO'||!
 <script>
 /* เข้าสู่ระบบด้วยอีเมล (รหัส 6 หลัก) และ Google */
 (()=>{const CID='345028368268-2q23hqscpn8e1f7hrc14mam5jftefl65.apps.googleusercontent.com';
-const call=async(p,body)=>{const r=await fetch(jget('vf_srv',{}).url.replace(/\/[^\/]*\/?$/,'/mail')+'/api/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return{s:r.status,d:await r.json().catch(()=>({}))}};
+const call=async(p,body)=>{const r=await fetch(jget('vf_srv',{}).url.replace(/\/[^\/]*\/?$/,'/smart-worker')+'/api/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return{s:r.status,d:await r.json().catch(()=>({}))}};
 const fail=m=>{toast(m);throw new Error(m)};
 const msg=s=>({401:'รหัสหรือบัญชีไม่ถูกต้อง',403:'ต้องมีอายุ 16 ปีขึ้นไป',429:'ขอบ่อยเกินไป รอสักครู่'})[s]||'ทำรายการไม่สำเร็จ ลองใหม่';
 async function finish(path,body){let r=await call(path,body);
