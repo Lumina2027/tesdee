@@ -6942,7 +6942,7 @@ async function authProvider(k){const p=AUTHP[k];
   const m=accts.find(a=>a.id===srvId(r))||(em&&accts.find(a=>(((db.users[a.id]||{}).email)||'').toLowerCase()===em));
   if(m){if(r&&r.token)setTok(m.id,r.token,r.refreshToken);AUBUSY=0;return authDone(m.id)}
   const id=srvId(r)||'a'+Date.now();accts.push({id});raw.set('vf_accts',JSON.stringify(accts));db.users[id]={...newUser(id,(r&&r.name)||(em.split('@')[0])||tl('ผู้ใช้ใหม่')),...db.users[id]};if(em)db.users[id].email=em;ensureHandles();writeDb();if(r&&r.token)setTok(id,r.token,r.refreshToken);AUBUSY=0;AUNEW=1;authDone(id)
- }catch(x){toast(navigator.onLine?tl('เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง'):tl('ไม่มีอินเทอร์เน็ต'))}
+ }catch(x){if(!(x&&x.message==='cancel'))toast(navigator.onLine?tl('เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง'):tl('ไม่มีอินเทอร์เน็ต'))}
  AUBUSY=0}
 function authShow(v){AUTHV=v||'home';authDraw();$('auth').classList.add('on');$('auth').scrollTop=0;try{document.activeElement&&document.activeElement.blur()}catch(e){}}
 function authHide(){$('auth').classList.remove('on');$('auth').innerHTML='';raw.del?raw.del('vf_signedout'):raw.set('vf_signedout','0')}
@@ -7588,27 +7588,55 @@ document.addEventListener('click',e=>{const v=e.target;if(v.tagName!=='VIDEO'||!
  if(v.paused)v.play().catch(()=>{});else v.pause()});
 </script>
 <script>
-/* เข้าสู่ระบบด้วยอีเมล (รหัส 6 หลัก) และ Google */
+/* เข้าสู่ระบบด้วยอีเมลและ Google: หน้าจอในแอป */
 (()=>{const CID='345028368268-2q23hqscpn8e1f7hrc14mam5jftefl65.apps.googleusercontent.com';
-const call=async(p,body)=>{const r=await fetch(jget('vf_srv',{}).url.replace(/\/[^\/]*\/?$/,'/smart-worker')+'/api/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return{s:r.status,d:await r.json().catch(()=>({}))}};
-const fail=m=>{toast(m);throw new Error(m)};
-const msg=s=>({401:'รหัสหรือบัญชีไม่ถูกต้อง',403:'ต้องมีอายุ 16 ปีขึ้นไป',429:'ขอบ่อยเกินไป รอสักครู่'})[s]||'ทำรายการไม่สำเร็จ ลองใหม่';
-async function finish(path,body){let r=await call(path,body);
- if(r.s===428){const birthDate=prompt('บัญชีใหม่: ใส่วันเกิด (ปี-เดือน-วัน เช่น 2000-01-31)');if(!birthDate)fail('ยกเลิกแล้ว');
-  if(!confirm('ยอมรับข้อกำหนดการใช้งานและนโยบายความเป็นส่วนตัวของ Tesdee\nlumina2027.github.io/tesdee/policy.html'))fail('ยกเลิกแล้ว');
-  r=await call(path,{...body,birthDate:birthDate.trim(),acceptTerms:true})}
- if(r.s!==200)fail(msg(r.s));return r.d}
-const wire=()=>{if(typeof AUTHP==='undefined')return setTimeout(wire,300);
-AUTHP.email.on=true;AUTHP.email.start=async()=>{const email=(prompt('อีเมลของคุณ')||'').trim();if(!email)fail('ยกเลิกแล้ว');
- const s=await call('otp/send',{email});if(s.s!==200)fail(msg(s.s));
- const code=(prompt('ใส่รหัส 6 หลักที่ส่งไปทางอีเมล (ดูในสแปมด้วย)')||'').trim();if(!code)fail('ยกเลิกแล้ว');return finish('otp/verify',{email,code})};
-const gsi=()=>new Promise((ok,no)=>{if(window.google&&google.accounts)return ok();const e=document.createElement('script');e.src='https://accounts.google.com/gsi/client';e.onload=ok;e.onerror=no;document.head.appendChild(e)});
-AUTHP.google.on=true;AUTHP.google.start=async()=>{await gsi();const box=document.createElement('div');
- box.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#000a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px';
- box.innerHTML='<div></div><button type="button" style="color:#fff;font-size:16px;padding:12px">ยกเลิก</button>';document.body.appendChild(box);
- try{const credential=await new Promise((ok,no)=>{box.lastChild.onclick=()=>no(new Error('cancel'));google.accounts.id.initialize({client_id:CID,callback:r=>ok(r.credential)});google.accounts.id.renderButton(box.firstChild,{theme:'outline',size:'large',width:260})});
-  return await finish('google',{credential})}finally{box.remove()}};
-};wire();
+const t=(th,en)=>(document.documentElement.lang||'th').startsWith('th')?th:en;
+const css=`#tdf{position:fixed;inset:0;z-index:2147483000;background:var(--bg,#fff);color:var(--fg,#111);overflow:auto;padding:12px 24px calc(32px + env(safe-area-inset-bottom));box-sizing:border-box}
+#tdf .w{max-width:380px;margin:0 auto;display:flex;flex-direction:column;gap:14px}#tdf h2{margin:28px 0 0;font-size:24px}#tdf p{margin:0;color:var(--mut,#777);font-size:15px;line-height:1.5}
+#tdf input:not([type=checkbox]){height:52px;border:1px solid #8886;border-radius:12px;padding:0 14px;font-size:17px;background:transparent;color:inherit;width:100%;box-sizing:border-box}
+#tdf input.code{text-align:center;letter-spacing:10px;font-size:24px}#tdf button{height:52px;border-radius:12px;border:0;font-size:16px;font-weight:600;background:var(--fg,#111);color:var(--bg,#fff)}
+#tdf button:disabled{opacity:.45}#tdf .lk{background:transparent;color:inherit;height:44px;font-weight:500}#tdf .x{align-self:flex-start;background:transparent;color:inherit;font-size:24px;height:44px;width:44px}
+#tdf .er{color:#e0245e;font-size:14px;min-height:20px}#tdf label{display:flex;gap:10px;font-size:14px;align-items:flex-start}#tdf a{color:#0a9e94}`;
+const url=p=>jget('vf_srv',{}).url.replace(/\/[^\/]*\/?$/,'/smart-worker')+'/api/'+p;
+async function call(p,body){try{const r=await fetch(url(p),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return{s:r.status,d:await r.json().catch(()=>({}))}}catch(e){return{s:0,d:{}}}}
+const msg=s=>({0:t('ไม่มีอินเทอร์เน็ต ลองใหม่','No connection. Try again.'),401:t('รหัสไม่ถูกต้องหรือหมดอายุ','That code is wrong or has expired.'),403:t('ต้องมีอายุ 16 ปีขึ้นไป','You must be at least 16.'),429:t('ขอบ่อยเกินไป รอ 1 นาทีแล้วลองใหม่','Too many requests. Wait a minute.'),400:t('อีเมลไม่ถูกต้อง','Check your email address.')})[s]||t('ระบบส่งอีเมลขัดข้อง ลองใหม่ภายหลัง','Something went wrong. Try again later.');
+function sheet(){let st=document.getElementById('tdfcss');if(!st){st=document.createElement('style');st.id='tdfcss';st.textContent=css;document.head.appendChild(st)}
+ document.activeElement&&document.activeElement.blur();const el=document.createElement('div');el.id='tdf';el.setAttribute('role','dialog');document.body.appendChild(el);
+ let cancel;const closed=new Promise((_,no)=>cancel=()=>no(new Error('cancel')));closed.catch(()=>{});
+ const show=h=>{el.innerHTML=`<div class="w"><button type="button" class="x" aria-label="close">✕</button>${h}</div>`;el.querySelector('.x').onclick=cancel;return q=>el.querySelector(q)};
+ return{el,show,closed,cancel,close:()=>el.remove()}}
+/* ฟอร์มหนึ่งขั้น: คืนค่าเมื่อ submit สำเร็จ */
+function step(ui,html,submit){return Promise.race([ui.closed,new Promise(ok=>{const $q=ui.show(`<form class="w" novalidate>${html}</form>`),f=$q('form'),er=$q('.er'),b=f.querySelector('button[type=submit]');
+ f.onsubmit=async e=>{e.preventDefault();const label=b.textContent;b.disabled=true;b.textContent=t('รอสักครู่…','Please wait…');er.textContent='';
+  const out=await submit($q,er);if(out!==undefined)return ok(out);b.disabled=false;b.textContent=label};
+ const i=f.querySelector('input');i&&setTimeout(()=>i.focus(),50)})])}
+const btn=x=>`<div class="er" role="alert"></div><button type="submit">${x}</button>`;
+/* ขั้นสมัคร เมื่อยังไม่มีบัญชี */
+function signup(ui,path,body){return step(ui,`<h2>${t('สร้างบัญชี','Create your account')}</h2><p>${t('ขอวันเกิดเพื่อตรวจอายุ','We need your date of birth to check your age.')}</p>
+<input type="date" id="bd" max="${new Date().toISOString().slice(0,10)}" aria-label="birth date">
+<label><input type="checkbox" id="ok"><span>${t('ฉันยอมรับ','I accept the')} <a href="policy.html" target="_blank">${t('ข้อกำหนดและนโยบายความเป็นส่วนตัว','Terms and Privacy Policy')}</a></span></label>${btn(t('สร้างบัญชี','Create account'))}`,async($q,er)=>{
+ if(!$q('#bd').value||!$q('#ok').checked){er.textContent=t('ใส่วันเกิดและติ๊กยอมรับ','Enter your birth date and accept the terms.');return}
+ const r=await call(path,{...body,birthDate:$q('#bd').value,acceptTerms:true});if(r.s===200)return r.d;er.textContent=msg(r.s)})}
+async function email(ui){const addr=await step(ui,`<h2>${t('ดำเนินการต่อด้วยอีเมล','Continue with email')}</h2><p>${t('เราจะส่งรหัส 6 หลักไปให้','We will send you a 6-digit code.')}</p>
+<input type="email" id="em" autocomplete="email" inputmode="email" placeholder="name@example.com">${btn(t('ส่งรหัส','Send code'))}`,async($q,er)=>{const v=$q('#em').value.trim().toLowerCase();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){er.textContent=msg(400);return}const r=await call('otp/send',{email:v});if(r.s===200)return v;er.textContent=msg(r.s)});
+ let timer,next=Date.now()+60e3;
+ const done=step(ui,`<h2>${t('ใส่รหัสยืนยัน','Enter your code')}</h2><p>${t('ส่งไปที่','Sent to')} <b></b><br>${t('ถ้าไม่พบ ให้ดูในสแปม','Check your spam folder too.')}</p>
+<input class="code" id="cd" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">${btn(t('ยืนยัน','Verify'))}<button type="button" class="lk" id="re"></button>`,async($q,er)=>{const code=$q('#cd').value.replace(/\D/g,'');
+ if(code.length!==6){er.textContent=t('ใส่รหัสให้ครบ 6 หลัก','Enter all 6 digits.');return}const r=await call('otp/verify',{email:addr,code});
+ if(r.s===200)return{d:r.d};if(r.s===428)return{code};er.textContent=msg(r.s)});
+ ui.el.querySelector('p b').textContent=addr;const re=ui.el.querySelector('#re');
+ re.onclick=async()=>{re.disabled=true;const r=await call('otp/send',{email:addr});if(r.s===200)next=Date.now()+60e3;else ui.el.querySelector('.er').textContent=msg(r.s)};
+ const tick=()=>{const s=Math.ceil((next-Date.now())/1000);re.disabled=s>0;re.textContent=t('ส่งรหัสใหม่','Resend code')+(s>0?` (${s})`:'')};tick();timer=setInterval(tick,1000);
+ try{const o=await done;return o.d||await signup(ui,'otp/verify',{email:addr,code:o.code})}finally{clearInterval(timer)}}
+const gsi=()=>new Promise((ok,no)=>{if(window.google&&google.accounts)return ok();const e=document.createElement('script');e.src='https://accounts.google.com/gsi/client';e.onload=ok;e.onerror=()=>{e.remove();no(new Error('gsi'))};document.head.appendChild(e)});
+async function gmail(ui){const $q=ui.show(`<h2>${t('ดำเนินการต่อด้วย Google','Continue with Google')}</h2><p>${t('เลือกบัญชี Google ของคุณ','Choose your Google account.')}</p><div id="gb" style="min-height:44px;display:flex;justify-content:center">${t('กำลังโหลด…','Loading…')}</div><div class="er" role="alert"></div>`);
+ try{await Promise.race([gsi(),ui.closed])}catch(e){if(e.message==='cancel')throw e;$q('#gb').textContent='';$q('.er').textContent=msg(0);return ui.closed}
+ for(;;){const credential=await Promise.race([ui.closed,new Promise(ok=>{const g=ui.el.querySelector('#gb');g.textContent='';google.accounts.id.initialize({client_id:CID,callback:r=>ok(r.credential)});google.accounts.id.renderButton(g,{theme:'outline',size:'large',width:Math.min(320,innerWidth-48)})})]);
+  const r=await call('google',{credential});if(r.s===200)return r.d;if(r.s===428)return signup(ui,'google',{credential});
+  $q('.er').textContent=r.s===401?t('ยืนยันกับ Google ไม่สำเร็จ ลองใหม่','Google sign-in failed. Try again.'):msg(r.s)}}
+const run=f=>async()=>{const ui=sheet();try{return await f(ui)}finally{ui.close()}};
+const wire=()=>{if(typeof AUTHP==='undefined')return setTimeout(wire,300);AUTHP.email.on=true;AUTHP.email.start=run(email);AUTHP.google.on=true;AUTHP.google.start=run(gmail)};wire();
 })();
 </script>
 <script>
